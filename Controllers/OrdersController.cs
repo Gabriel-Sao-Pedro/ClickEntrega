@@ -33,6 +33,7 @@ namespace ClickEntrega.Controllers
                     .ThenInclude(i => i.Product)
                 .Include(o => o.Delivery)
                     .ThenInclude(d => d.Courier)
+                .Include(o => o.Payment)
                 .AsQueryable();
 
             if (companyId.HasValue)
@@ -73,6 +74,7 @@ namespace ClickEntrega.Controllers
                     .ThenInclude(i => i.Product)
                 .Include(o => o.Delivery)
                     .ThenInclude(d => d.Courier)
+                .Include(o => o.Payment)
                 .Include(o => o.Review)
                 .OrderByDescending(o => o.OrderDate)
                 .ToListAsync());
@@ -128,8 +130,16 @@ namespace ClickEntrega.Controllers
                  { 
                      Status = PaymentStatus.Pending,
                      Method = PaymentMethod.CreditCard,
-                     Amount = total
+                     Amount = total,
+                     Order = order
                  };
+            }
+            else
+            {
+                // Garantir que o pagamento recebido está ligado ao pedido e com valores consistentes
+                order.Payment.Status = PaymentStatus.Pending;
+                order.Payment.Amount = total;
+                order.Payment.Order = order;
             }
 
 

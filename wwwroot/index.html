@@ -10,23 +10,77 @@
     <link rel="shortcut icon" href="#">
 </head>
 <body>
+    <!-- Backdrop para fechar sidebar -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop" style="display: none;" onclick="app.closeSidebar()"></div>
+
+    <!-- Sidebar para Cliente -->
+    <aside id="client-sidebar" class="sidebar" style="display: none;">
+        <div class="sidebar-header">
+            <img src="img/logo.png" alt="Click Entrega" class="sidebar-logo">
+        </div>
+        <nav class="sidebar-nav">
+            <button id="nav-catalog-link-sidebar" onclick="app.showCompanyTypes()" class="sidebar-btn">
+                <i class="fas fa-home"></i>
+                <span>Menu</span>
+            </button>
+            <button onclick="app.showClientOrders()" class="sidebar-btn">
+                <i class="fas fa-list-alt"></i>
+                <span>Acompanhar Pedido</span>
+            </button>
+            <button onclick="app.showCart()" class="sidebar-btn">
+                <i class="fas fa-shopping-cart"></i>
+                <span>Carrinho</span>
+                <span id="cart-count-sidebar" class="badge">0</span>
+            </button>
+            <button onclick="app.showClientProfile()" class="sidebar-btn">
+                <i class="fas fa-user"></i>
+                <span>Minha Conta</span>
+            </button>
+        </nav>
+    </aside>
+
+    <!-- Sidebar para Admin/Empresa -->
+    <aside id="admin-sidebar" class="sidebar" style="display: none;">
+        <div class="sidebar-header">
+            <img src="img/logo.png" alt="Click Entrega" class="sidebar-logo">
+        </div>
+        <nav class="sidebar-nav">
+            <button onclick="app.showAdminTab('orders')" class="sidebar-btn">
+                <i class="fas fa-box"></i>
+                <span>Pedidos</span>
+            </button>
+            <button onclick="app.showAdminTab('products')" class="sidebar-btn">
+                <i class="fas fa-plus-circle"></i>
+                <span>Produtos</span>
+            </button>
+            <button onclick="app.showAdminTab('categories')" class="sidebar-btn">
+                <i class="fas fa-tags"></i>
+                <span>Categorias</span>
+            </button>
+            <button onclick="app.showAdminTab('couriers')" class="sidebar-btn">
+                <i class="fas fa-motorcycle"></i>
+                <span>Entregadores</span>
+            </button>
+            <button onclick="window.open('/swagger', '_blank')" class="sidebar-btn">
+                <i class="fas fa-code"></i>
+                <span>API</span>
+            </button>
+        </nav>
+    </aside>
+
     <header id="main-header" style="display: none;">
-        <div class="container">
-            <h1><img src="img/logo.png" alt="Click Entrega" class="site-logo"></h1>
-            <nav id="client-nav">
-                <button id="nav-catalog-link" onclick="app.showCompanyTypes()"><i class="fas fa-home"></i> Menu</button>
-                <button onclick="app.showClientOrders()"><i class="fas fa-list-alt"></i> Acompanhar Pedido</button>
-                <button onclick="app.showCart()"><i class="fas fa-shopping-cart"></i> Carrinho <span id="cart-count" class="badge">0</span></button>
+        <div class="header-container">
+            <button id="sidebar-toggle" class="sidebar-toggle" onclick="app.toggleSidebar()" style="display: none;">
+                <i class="fas fa-bars"></i>
+            </button>
+            <nav id="client-nav" class="header-nav">
                 <button onclick="app.showNotifications()" class="notification-btn"><i class="fas fa-bell"></i> <span id="notification-badge" class="badge" style="display:none">0</span></button>
-                <button onclick="app.showClientProfile()"><i class="fas fa-user"></i> Minha Conta</button>
-                <button onclick="app.logout()" class="btn-sm"><i class="fas fa-sign-out-alt"></i> Sair</button>
+                <span id="client-name-display" class="client-name-header"></span>
+                <button onclick="app.logout()" class="btn-logout"><i class="fas fa-sign-out-alt"></i> Sair</button>
             </nav>
             <nav id="admin-nav" style="display: none;">
-                <button onclick="app.showAdminDashboard()"><i class="fas fa-tachometer-alt"></i> Dashboard</button>
-                <button onclick="app.showProductRegistration()"><i class="fas fa-plus-circle"></i> Novo Produto</button>
-                <button onclick="app.showCategoryRegistration()"><i class="fas fa-tags"></i> Nova Categoria</button>
-                <a href="/swagger" target="_blank" class="nav-btn-link"><button><i class="fas fa-code"></i> API</button></a>
-                <button onclick="app.logout()" class="btn-sm"><i class="fas fa-sign-out-alt"></i> Sair</button>
+                <span id="admin-name-display" class="client-name-header"></span>
+                <button onclick="app.logout()" class="btn-logout"><i class="fas fa-sign-out-alt"></i> Sair</button>
             </nav>
         </div>
     </header>
@@ -116,18 +170,10 @@
     <template id="admin-dashboard-template">
         <div class="admin-header">
             <h2>Painel da Empresa</h2>
-            <div class="admin-tabs">
-                <button onclick="app.showAdminTab('orders')" class="tab-btn active" id="tab-orders">Pedidos</button>
-                <button onclick="app.showAdminTab('products')" class="tab-btn" id="tab-products">Produtos</button>
-                <button onclick="app.showAdminTab('categories')" class="tab-btn" id="tab-categories">Categorias</button>
-                <button onclick="app.showAdminTab('couriers')" class="tab-btn" id="tab-couriers">Entregadores</button>
-            </div>
         </div>
-
         <div id="admin-content-orders" class="admin-tab-content">
             <div class="section-header">
                 <h3>Gerenciamento de Pedidos</h3>
-                <button onclick="app.loadAdminOrders()" class="btn-sm"><i class="fas fa-sync"></i> Atualizar</button>
             </div>
             <div id="admin-orders-list" class="order-list">
                 Carregando pedidos...
@@ -272,7 +318,6 @@
 
     <template id="company-list-template">
         <div class="company-selection-container" style="max-width: 800px; margin: 0 auto; padding: 20px;">
-            <button onclick="app.showCompanyTypes()" class="btn-sm btn-secondary" style="margin-bottom: 20px;">&larr; Voltar para Categorias</button>
             <h2 id="selected-type-title" style="margin-bottom: 20px; color: var(--primary);">Restaurantes</h2>
             <div id="companies-grid" class="menu-grid">
                 <!-- Companies will be loaded here -->
@@ -309,11 +354,8 @@
         </div>
 
         <div id="client-dashboard" style="display: none;">
-            <div class="user-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-                <h2 id="welcome-msg" style="margin: 0;">Bem-vindo!</h2>
-                <button onclick="app.showCompanyTypes()" class="btn-primary"><i class="fas fa-utensils"></i> Ver Menu</button>
-            </div>
-            <h3 style="margin-top: 20px;">Meus Pedidos</h3>
+            <h2 id="welcome-msg" style="margin: 0; margin-bottom: 20px;">Bem-vindo!</h2>
+            <h3>Meus Pedidos</h3>
             <div id="order-history" class="order-list"></div>
         </div>
     </template>

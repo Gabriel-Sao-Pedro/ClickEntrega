@@ -345,25 +345,118 @@ const app = {
         const header = document.getElementById('main-header');
         const clientNav = document.getElementById('client-nav');
         const adminNav = document.getElementById('admin-nav');
+        const clientSidebar = document.getElementById('client-sidebar');
+        const adminSidebar = document.getElementById('admin-sidebar');
+        const sidebarToggle = document.getElementById('sidebar-toggle');
+        const backdrop = document.getElementById('sidebar-backdrop');
 
         if (!isLoggedIn) {
             header.style.display = 'none';
+            if (clientSidebar) clientSidebar.style.display = 'none';
+            if (adminSidebar) adminSidebar.style.display = 'none';
+            if (backdrop) backdrop.style.display = 'none';
+            document.body.classList.remove('has-sidebar');
+            if (sidebarToggle) sidebarToggle.style.display = 'none';
         } else {
             header.style.display = 'block';
             if (this.userRole === 'admin') {
                 clientNav.style.display = 'none';
-                adminNav.style.display = 'block';
+                adminNav.style.display = 'flex';
+                if (clientSidebar) clientSidebar.style.display = 'none';
+                if (adminSidebar) {
+                    adminSidebar.style.display = 'flex';
+                    adminSidebar.classList.remove('mobile-open');
+                    document.body.classList.add('has-sidebar');
+                }
+                if (backdrop) {
+                    backdrop.style.display = 'block';
+                    backdrop.classList.remove('show');
+                }
+                // Mostrar toggle sidebar em telas pequenas
+                if (sidebarToggle) {
+                    const isMobile = window.innerWidth <= 768;
+                    sidebarToggle.style.display = isMobile ? 'block' : 'none';
+                }
+                
+                // Atualizar nome da empresa
+                const adminNameDisplay = document.getElementById('admin-name-display');
+                if (adminNameDisplay && this.currentCompany && this.currentCompany.name) {
+                    adminNameDisplay.textContent = `🏢 ${this.currentCompany.name}`;
+                    adminNameDisplay.style.display = 'inline-block';
+                }
             } else {
-                clientNav.style.display = 'block';
+                clientNav.style.display = 'flex';
                 adminNav.style.display = 'none';
+                if (clientSidebar) {
+                    clientSidebar.style.display = 'flex';
+                    clientSidebar.classList.remove('mobile-open');
+                    document.body.classList.add('has-sidebar');
+                }
+                if (adminSidebar) adminSidebar.style.display = 'none';
+                if (backdrop) {
+                    backdrop.style.display = 'block';
+                    backdrop.classList.remove('show');
+                }
+                // Mostrar toggle sidebar em telas pequenas
+                if (sidebarToggle) {
+                    const isMobile = window.innerWidth <= 768;
+                    sidebarToggle.style.display = isMobile ? 'block' : 'none';
+                }
+                
+                // Atualizar nome do cliente
+                const clientNameDisplay = document.getElementById('client-name-display');
+                if (clientNameDisplay && this.currentUser && this.currentUser.name) {
+                    clientNameDisplay.textContent = `👤 ${this.currentUser.name}`;
+                    clientNameDisplay.style.display = 'inline-block';
+                }
+                
                 this.checkNotifications(); 
+                this.updateCartCount();
 
                 
-                const catalogLink = document.getElementById('nav-catalog-link');
+                const catalogLink = document.getElementById('nav-catalog-link-sidebar');
                 if (catalogLink) {
-                    catalogLink.style.display = this.data.currentCompanyId ? 'inline-block' : 'none';
+                    catalogLink.style.display = this.data.currentCompanyId ? 'flex' : 'flex';
                 }
             }
+        }
+    },
+
+    toggleSidebar: function() {
+        const clientSidebar = document.getElementById('client-sidebar');
+        const adminSidebar = document.getElementById('admin-sidebar');
+        const backdrop = document.getElementById('sidebar-backdrop');
+        
+        // Determina qual sidebar está ativa
+        const activeSidebar = (clientSidebar && clientSidebar.style.display !== 'none') 
+            ? clientSidebar 
+            : (adminSidebar && adminSidebar.style.display !== 'none') 
+            ? adminSidebar 
+            : null;
+        
+        if (activeSidebar) {
+            activeSidebar.classList.toggle('mobile-open');
+            if (backdrop) {
+                backdrop.classList.toggle('show');
+            }
+        }
+    },
+
+    closeSidebar: function() {
+        const clientSidebar = document.getElementById('client-sidebar');
+        const adminSidebar = document.getElementById('admin-sidebar');
+        const backdrop = document.getElementById('sidebar-backdrop');
+        
+        // Remove a classe mobile-open de ambas as sidebars
+        if (clientSidebar && clientSidebar.style.display !== 'none') {
+            clientSidebar.classList.remove('mobile-open');
+        }
+        if (adminSidebar && adminSidebar.style.display !== 'none') {
+            adminSidebar.classList.remove('mobile-open');
+        }
+        
+        if (backdrop) {
+            backdrop.classList.remove('show');
         }
     },
 
@@ -745,10 +838,16 @@ const app = {
     },
 
     updateCartCount: function() {
+        const count = this.cart.reduce((sum, item) => sum + item.quantity, 0);
+        
         const badge = document.getElementById('cart-count');
         if(badge) {
-            const count = this.cart.reduce((sum, item) => sum + item.quantity, 0);
             badge.textContent = count;
+        }
+        
+        const badgeSidebar = document.getElementById('cart-count-sidebar');
+        if(badgeSidebar) {
+            badgeSidebar.textContent = count;
         }
     },
 
@@ -1216,11 +1315,14 @@ const app = {
     },
 
     showAdminTab: function(tabName) {
+        // Remover classe active de todos os botões da sidebar
+        document.querySelectorAll('#admin-sidebar .sidebar-btn').forEach(b => b.classList.remove('active'));
         
-        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-        document.getElementById(`tab-${tabName}`).classList.add('active');
+        // Adicionar classe active ao botão correspondente
+        const activeButton = document.querySelector(`#admin-sidebar .sidebar-btn[onclick*="'${tabName}'"]`);
+        if (activeButton) activeButton.classList.add('active');
         
-        
+        // Esconder todas as abas de conteúdo
         document.querySelectorAll('.admin-tab-content').forEach(c => c.style.display = 'none');
         document.getElementById(`admin-content-${tabName}`).style.display = 'block';
 

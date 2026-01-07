@@ -13,12 +13,22 @@ namespace ClickEntrega
             AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
             var builder = WebApplication.CreateBuilder(args);
-            var connectionString = builder.Configuration.GetConnectionString("ClickEntregaContext") 
+            var connectionString = builder.Configuration.GetConnectionString("ClickEntregaContext")
                 ?? throw new InvalidOperationException("Connection string 'ClickEntregaContext' not found.");
 
+            var dbProvider = builder.Configuration.GetValue<string>("DatabaseProvider") ?? "Npgsql";
+
             builder.Services.AddDbContext<ClickEntregaContext>(options =>
-                options.UseNpgsql(connectionString)
-            );
+            {
+                if (string.Equals(dbProvider, "Sqlite", StringComparison.OrdinalIgnoreCase))
+                {
+                    options.UseSqlite(connectionString);
+                }
+                else
+                {
+                    options.UseNpgsql(connectionString);
+                }
+            });
 
             builder.Services.AddSingleton<IMessageBusService, FakeMessageBusService>();
 
@@ -37,6 +47,8 @@ namespace ClickEntrega
             {
                 var db = scope.ServiceProvider.GetRequiredService<ClickEntregaContext>();
                 db.Database.EnsureCreated();
+                // Seed empresa SP COMIDA
+                ClickEntrega.Services.DbSeeder.SeedAsync(db).GetAwaiter().GetResult();
             }
 
             if (app.Environment.IsDevelopment())
