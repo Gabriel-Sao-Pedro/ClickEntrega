@@ -47,9 +47,6 @@ namespace ClickEntrega.Services
                 _connection = factory.CreateConnection();
                 _channel = _connection.CreateModel();
 
-                _connection = factory.CreateConnection();
-                _channel = _connection.CreateModel();
-
                 _channel.QueueDeclare(queue: NOTIFICATIONS_QUEUE,
                                      durable: true,
                                      exclusive: false,

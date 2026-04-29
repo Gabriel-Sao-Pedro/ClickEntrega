@@ -17,6 +17,7 @@ namespace ClickEntrega.Tests
     {
         public void PublishOrderNotification(int orderId, int clientId, string message, string? orderStatus = null) { }
         public void PublishOrderStatusChange(int orderId, int clientId, string status, DateTime? estimatedDeliveryTime = null) { }
+        public void Publish(string queue, string message) { }
     }
 
     [TestClass]

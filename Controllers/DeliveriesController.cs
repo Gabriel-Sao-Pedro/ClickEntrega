@@ -2,16 +2,18 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ClickEntrega.Data;
 using ClickEntrega.Models;
+using ClickEntrega.Services;
 
 namespace ClickEntrega.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize(Roles = "admin")]
     public class DeliveriesController : ControllerBase
     {
         private readonly ClickEntregaContext _context;
@@ -24,7 +26,12 @@ namespace ClickEntrega.Controllers
         [HttpGet]
         public async Task<ActionResult<IEnumerable<Delivery>>> GetDelivery()
         {
-            return await _context.Delivery.Include(d => d.Order).Include(d => d.Courier).ToListAsync();
+            var companyId = User.GetCompanyId();
+            return await _context.Delivery
+                .Include(d => d.Order)
+                .Include(d => d.Courier)
+                .Where(d => d.Order != null && d.Order.CompanyId == companyId)
+                .ToListAsync();
         }
 
         [HttpGet("{id}")]
@@ -40,12 +47,22 @@ namespace ClickEntrega.Controllers
                 return NotFound();
             }
 
+            if (delivery.Order?.CompanyId != User.GetCompanyId())
+            {
+                return Forbid();
+            }
+
             return delivery;
         }
 
         [HttpPost]
         public async Task<ActionResult<Delivery>> PostDelivery(Delivery delivery)
         {
+            if (delivery.Order?.CompanyId != User.GetCompanyId())
+            {
+                return Forbid();
+            }
+
             _context.Delivery.Add(delivery);
             await _context.SaveChangesAsync();
 
@@ -80,6 +97,7 @@ namespace ClickEntrega.Controllers
             
             var courier = await _context.Courier.FindAsync(courierId);
             if (courier == null) return NotFound("Courier not found");
+            if (courier.CompanyId != User.GetCompanyId()) return Forbid();
             
             delivery.CourierId = courierId;
             delivery.Status = DeliveryStatus.Pending;
@@ -93,9 +111,11 @@ namespace ClickEntrega.Controllers
         {
             var order = await _context.Order.FindAsync(orderId);
             if (order == null) return NotFound("Order not found");
+            if (order.CompanyId != User.GetCompanyId()) return Forbid();
 
             var courier = await _context.Courier.FindAsync(courierId);
             if (courier == null) return NotFound("Courier not found");
+            if (courier.CompanyId != User.GetCompanyId()) return Forbid();
 
             var delivery = await _context.Delivery.FirstOrDefaultAsync(d => d.OrderId == orderId);
             

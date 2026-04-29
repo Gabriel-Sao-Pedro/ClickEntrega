@@ -9,7 +9,7 @@ namespace ClickEntrega.Services
 {
     public static class DbSeeder
     {
-        public static async Task SeedAsync(ClickEntregaContext db)
+        public static async Task SeedAsync(ClickEntregaContext db, IPasswordHasherService passwordHasher)
         {
             // Empresa SP COMIDA
             var company = await db.Company.FirstOrDefaultAsync(c => c.Name == "SP COMIDA");
@@ -18,10 +18,15 @@ namespace ClickEntrega.Services
                 company = new Company
                 {
                     Name = "SP COMIDA",
-                    Password = "sp123456",
+                    Password = passwordHasher.Hash("sp123456"),
                     Type = "Restaurante"
                 };
                 db.Company.Add(company);
+                await db.SaveChangesAsync();
+            }
+            else if (passwordHasher.NeedsRehash(company.Password))
+            {
+                company.Password = passwordHasher.Hash(company.Password);
                 await db.SaveChangesAsync();
             }
 

@@ -2,17 +2,19 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ClickEntrega.Data;
 using ClickEntrega.Models;
 using ClickEntrega.Models.DTOs;
+using ClickEntrega.Services;
 
 namespace ClickEntrega.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize]
     public class CouriersController : ControllerBase
     {
         private readonly ClickEntregaContext _context;
@@ -23,8 +25,10 @@ namespace ClickEntrega.Controllers
         }
 
         [HttpGet]
+        [Authorize(Roles = "admin")]
         public async Task<ActionResult<IEnumerable<Courier>>> GetCouriers([FromQuery] int? companyId)
         {
+            companyId = User.GetCompanyId();
             var query = _context.Courier.AsQueryable();
 
             if (companyId.HasValue)
@@ -36,6 +40,7 @@ namespace ClickEntrega.Controllers
         }
 
         [HttpGet("{id}")]
+        [Authorize(Roles = "admin")]
         public async Task<ActionResult<Courier>> GetCourier(int id)
         {
             var courier = await _context.Courier.FindAsync(id);
@@ -45,18 +50,31 @@ namespace ClickEntrega.Controllers
                 return NotFound();
             }
 
+            var companyId = User.GetCompanyId();
+            if (companyId == null || courier.CompanyId != companyId)
+            {
+                return Forbid();
+            }
+
             return courier;
         }
 
         [HttpPost]
+        [Authorize(Roles = "admin")]
         public async Task<ActionResult<Courier>> PostCourier(CreateCourierDto courierDto)
         {
+            var companyId = User.GetCompanyId();
+            if (companyId == null)
+            {
+                return Forbid();
+            }
+
             var courier = new Courier
             {
                 Name = courierDto.Name,
                 VehicleInfo = courierDto.VehicleInfo,
                 Phone = courierDto.Phone,
-                CompanyId = courierDto.CompanyId
+                CompanyId = companyId.Value
             };
 
             _context.Courier.Add(courier);
@@ -65,11 +83,18 @@ namespace ClickEntrega.Controllers
         }
 
         [HttpPut("{id}")]
+        [Authorize(Roles = "admin")]
         public async Task<IActionResult> PutCourier(int id, Courier courier)
         {
             if (id != courier.Id)
             {
                 return BadRequest();
+            }
+
+            var companyId = User.GetCompanyId();
+            if (companyId == null || courier.CompanyId != companyId)
+            {
+                return Forbid();
             }
 
             _context.Entry(courier).State = EntityState.Modified;
@@ -94,12 +119,19 @@ namespace ClickEntrega.Controllers
         }
 
         [HttpDelete("{id}")]
+        [Authorize(Roles = "admin")]
         public async Task<IActionResult> DeleteCourier(int id)
         {
             var courier = await _context.Courier.FindAsync(id);
             if (courier == null)
             {
                 return NotFound();
+            }
+
+            var companyId = User.GetCompanyId();
+            if (companyId == null || courier.CompanyId != companyId)
+            {
+                return Forbid();
             }
 
             _context.Courier.Remove(courier);

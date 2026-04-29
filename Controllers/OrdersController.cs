@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ClickEntrega.Data;
@@ -13,6 +13,7 @@ namespace ClickEntrega.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize]
     public class OrdersController : ControllerBase
     {
         private readonly ClickEntregaContext _context;
@@ -25,13 +26,15 @@ namespace ClickEntrega.Controllers
         }
 
         [HttpGet]
+        [Authorize(Roles = "admin")]
         public async Task<ActionResult<IEnumerable<Order>>> GetOrder([FromQuery] int? companyId)
         {
+            companyId = User.GetCompanyId();
             var query = _context.Order
                 .Include(o => o.Client)
                 .Include(o => o.Items)
                     .ThenInclude(i => i.Product)
-                .Include(o => o.Delivery)
+                .Include(o => o.Delivery!)
                     .ThenInclude(d => d.Courier)
                 .Include(o => o.Payment)
                 .AsQueryable();
@@ -51,7 +54,7 @@ namespace ClickEntrega.Controllers
                 .Include(o => o.Client)
                 .Include(o => o.Items)
                     .ThenInclude(i => i.Product)
-                .Include(o => o.Delivery)
+                .Include(o => o.Delivery!)
                     .ThenInclude(d => d.Courier)
                 .Include(o => o.Payment)
                 .FirstOrDefaultAsync(o => o.Id == id);
@@ -61,18 +64,36 @@ namespace ClickEntrega.Controllers
                 return NotFound();
             }
 
+            if (User.IsInRole("admin"))
+            {
+                if (order.CompanyId != User.GetCompanyId())
+                {
+                    return Forbid();
+                }
+            }
+            else if (User.IsInRole("client") && order.ClientId != User.GetClientId())
+            {
+                return Forbid();
+            }
+
             return Ok(order);
         }
 
         [HttpGet("Client/{clientId}")]
+        [Authorize(Roles = "client")]
         public async Task<ActionResult<IEnumerable<Order>>> GetOrdersByClientId(int clientId)
         {
+            if (User.GetClientId() != clientId)
+            {
+                return Forbid();
+            }
+
             return Ok(await _context.Order
                 .Where(o => o.ClientId == clientId)
                 .Include(o => o.Client)
                 .Include(o => o.Items)
                     .ThenInclude(i => i.Product)
-                .Include(o => o.Delivery)
+                .Include(o => o.Delivery!)
                     .ThenInclude(d => d.Courier)
                 .Include(o => o.Payment)
                 .Include(o => o.Review)
@@ -81,8 +102,15 @@ namespace ClickEntrega.Controllers
         }
 
         [HttpPost]
+        [Authorize(Roles = "client")]
         public async Task<ActionResult<Order>> PostOrder(Order order)
         {
+            if (User.GetClientId() != order.ClientId)
+            {
+                return Forbid();
+            }
+
+            await using var transaction = await _context.Database.BeginTransactionAsync();
             order.OrderDate = DateTime.Now;
             order.Status = OrderStatus.Pending;
             
@@ -96,6 +124,7 @@ namespace ClickEntrega.Controllers
                 {
                     if(product.StockQuantity < item.Quantity)
                     {
+                        await transaction.RollbackAsync();
                         return BadRequest($"Estoque insuficiente para o produto {product.Name}. Restam apenas {product.StockQuantity}.");
                     }
 
@@ -145,6 +174,7 @@ namespace ClickEntrega.Controllers
 
             _context.Order.Add(order);
             await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
 
             _messageBus.PublishOrderNotification(order.Id, order.ClientId, $"Novo pedido criado: {order.Id} - Valor: {order.TotalAmount}", order.Status.ToString());
 
@@ -152,12 +182,18 @@ namespace ClickEntrega.Controllers
         }
 
         [HttpDelete("{id}")]
+        [Authorize(Roles = "admin")]
         public async Task<IActionResult> DeleteOrder(int id)
         {
             var order = await _context.Order.FindAsync(id);
             if (order == null)
             {
                 return NotFound();
+            }
+
+            if (order.CompanyId != User.GetCompanyId())
+            {
+                return Forbid();
             }
 
             _context.Order.Remove(order);
@@ -167,12 +203,18 @@ namespace ClickEntrega.Controllers
         }
 
         [HttpPut("{id}/Status")]
+        [Authorize(Roles = "admin")]
         public async Task<IActionResult> UpdateStatus(int id, [FromBody] ClickEntrega.Models.DTOs.UpdateOrderStatusDto dto)
         {
             var order = await _context.Order.FindAsync(id);
             if (order == null)
             {
                 return NotFound();
+            }
+
+            if (order.CompanyId != User.GetCompanyId())
+            {
+                return Forbid();
             }
 
             order.Status = dto.Status;

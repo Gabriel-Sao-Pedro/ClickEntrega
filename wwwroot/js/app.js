@@ -1,6 +1,7 @@
 const app = {
     cart: [],
     currentUser: null,
+    authToken: null,
     userRole: null, 
     data: {
         categories: [],
@@ -16,10 +17,12 @@ const app = {
         
         const savedUser = sessionStorage.getItem('currentUser');
         const savedRole = sessionStorage.getItem('userRole');
+        const savedToken = sessionStorage.getItem('authToken');
         
-        if (savedUser && savedRole) {
+        if (savedUser && savedRole && savedToken) {
             this.currentUser = JSON.parse(savedUser);
             this.userRole = savedRole;
+            this.authToken = savedToken;
         }
 
         
@@ -140,13 +143,14 @@ const app = {
             const response = await fetch('/api/Companies/Login', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name, password })
+                body: JSON.stringify({ identifier: name, password })
             });
 
             if (response.ok) {
-                const company = await response.json();
-                this.currentUser = company;
-                this.userRole = 'admin'; 
+                const auth = await response.json();
+                this.currentUser = auth.user;
+                this.userRole = auth.role;
+                this.authToken = auth.token;
                 this.saveSession();
                 this.showAdminDashboard();
             } else {
@@ -246,10 +250,11 @@ const app = {
             });
 
             if (response.ok) {
-                const newCompany = await response.json();
-                this.showAlertModal('success', 'Sucesso', `Empresa ${newCompany.name} cadastrada com sucesso!`);
-                this.currentUser = newCompany;
-                this.userRole = 'admin';
+                const auth = await response.json();
+                this.showAlertModal('success', 'Sucesso', `Empresa ${auth.user.name} cadastrada com sucesso!`);
+                this.currentUser = auth.user;
+                this.userRole = auth.role;
+                this.authToken = auth.token;
                 this.saveSession();
                 this.showAdminDashboard();
             } else {
@@ -307,13 +312,14 @@ const app = {
             const response = await fetch('/api/Clients/Login', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email, password })
+                body: JSON.stringify({ identifier: email, password })
             });
 
             if (response.ok) {
-                const client = await response.json();
-                this.currentUser = client;
-                this.userRole = 'client';
+                const auth = await response.json();
+                this.currentUser = auth.user;
+                this.userRole = auth.role;
+                this.authToken = auth.token;
                 this.saveSession();
                 this.showCompanyTypes();
             } else {
@@ -328,17 +334,30 @@ const app = {
 
     logout: function() {
         this.currentUser = null;
+        this.authToken = null;
         this.userRole = null;
         this.lastNotificationId = 0;
         this.data.notifications = [];
         sessionStorage.removeItem('currentUser');
+        sessionStorage.removeItem('authToken');
         sessionStorage.removeItem('userRole');
         this.showLoginSelection();
     },
 
     saveSession: function() {
         sessionStorage.setItem('currentUser', JSON.stringify(this.currentUser));
+        sessionStorage.setItem('authToken', this.authToken || '');
         sessionStorage.setItem('userRole', this.userRole);
+    },
+    
+    escapeHtml: function(value) {
+        if (value === null || value === undefined) return '';
+        return String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     },
 
     updateHeader: function(isLoggedIn) {
@@ -493,7 +512,7 @@ const app = {
                 div.onclick = () => app.showCompaniesByType(type);
                 div.innerHTML = `
                     <div class="menu-item-content" style="text-align:center;">
-                        <h3 style="font-size: 1.5em; margin: 10px 0;">${type}</h3>
+                        <h3 style="font-size: 1.5em; margin: 10px 0;">${this.escapeHtml(type)}</h3>
                     </div>
                 `;
                 container.appendChild(div);
@@ -520,7 +539,7 @@ const app = {
             div.onclick = () => app.showCatalog(c.id);
             div.innerHTML = `
                 <div class="menu-item-content">
-                    <h3>${c.name}</h3>
+                    <h3>${this.escapeHtml(c.name)}</h3>
                     <p style="color: #666;">Clique para ver o cardápio</p>
                 </div>
             `;
@@ -608,10 +627,10 @@ const app = {
                     const div = document.createElement('div');
                     div.className = `menu-item ${isOutOfStock ? 'out-of-stock' : ''}`;
                     div.innerHTML = `
-                        ${p.imageUrl ? `<div class="menu-item-img"><img src="${p.imageUrl}" alt="${p.name}"></div>` : ''}
+                        ${p.imageUrl ? `<div class="menu-item-img"><img src="${this.escapeHtml(p.imageUrl)}" alt="${this.escapeHtml(p.name)}"></div>` : ''}
                         <div class="menu-item-content">
-                            <h3>${p.name}</h3>
-                            <p class="description">${p.description || 'Sem descrição'}</p>
+                            <h3>${this.escapeHtml(p.name)}</h3>
+                            <p class="description">${this.escapeHtml(p.description || 'Sem descrição')}</p>
                             <p class="price">R$ ${p.price.toFixed(2)}</p>
                             ${isOutOfStock ? '<p class="stock-warning">Esgotado</p>' : ''}
                         </div>
@@ -1052,10 +1071,11 @@ const app = {
             });
 
             if(response.ok) {
-                const newClient = await response.json();
-                this.showAlertModal('success', 'Sucesso', `Cadastro realizado com sucesso, ${newClient.name}!`);
-                this.currentUser = newClient;
-                this.userRole = 'client';
+                const auth = await response.json();
+                this.showAlertModal('success', 'Sucesso', `Cadastro realizado com sucesso, ${auth.user.name}!`);
+                this.currentUser = auth.user;
+                this.userRole = auth.role;
+                this.authToken = auth.token;
                 this.saveSession();
                 this.showClientArea();
             } else {
@@ -1081,13 +1101,11 @@ const app = {
     updateClientProfile: async function() {
         if (!this.currentUser) return;
         const updatedClient = {
-            id: this.currentUser.id,
             name: document.getElementById('profile-name').value,
             email: document.getElementById('profile-email').value,
             phone: document.getElementById('profile-phone').value,
             address: document.getElementById('profile-address').value,
-            preferences: document.getElementById('profile-preferences').value,
-            password: this.currentUser.password
+            preferences: document.getElementById('profile-preferences').value
         };
 
         try {
@@ -1244,8 +1262,8 @@ const app = {
         toast.className = 'toast';
         toast.innerHTML = `
             <div class="toast-content">
-                <div class="toast-title" style="font-weight: bold; margin-bottom: 5px; color: var(--primary);">${title}</div>
-                <div class="toast-message" style="font-size: 0.9em; color: #333;">${message}</div>
+                <div class="toast-title" style="font-weight: bold; margin-bottom: 5px; color: var(--primary);">${this.escapeHtml(title)}</div>
+                <div class="toast-message" style="font-size: 0.9em; color: #333;">${this.escapeHtml(message)}</div>
             </div>
             <button onclick="this.parentElement.remove()" style="background: none; border: none; font-size: 1.2em; color: #999; cursor: pointer;">&times;</button>
         `;
@@ -1281,7 +1299,7 @@ const app = {
                 div.innerHTML = `
                     <div style="font-size: 0.8em; color: #888;">${new Date(n.createdAt).toLocaleString()}</div>
                     <div style="font-weight: bold;">${n.orderId ? 'Pedido #' + n.orderId : 'Aviso'}</div>
-                    <div>${n.message}</div>
+                    <div>${this.escapeHtml(n.message)}</div>
                 `;
                 
                 if(!n.isRead) {
@@ -1364,7 +1382,7 @@ const app = {
                         Data: ${date} - Cliente: ${r.client ? r.client.name : 'Anônimo'}
                     </div>
                     <div style="background: #fff8e1; padding: 10px; border-radius: 5px; border: 1px solid #ffe082;">
-                        "${r.comment || ''}"
+                        "${this.escapeHtml(r.comment || '')}"
                     </div>
                 `;
                 container.appendChild(div);
@@ -1430,7 +1448,7 @@ const app = {
                 
                 
                 const paymentMethod = o.payment ? 
-                    (o.payment.method === 0 ? 'Dinheiro' : o.payment.method === 1 ? 'Cartão' : o.payment.method === 2 ? 'PIX' : 'Outro') : 
+                    (o.payment.method === 0 ? 'Cartão de Crédito' : o.payment.method === 1 ? 'Cartão de Débito' : o.payment.method === 2 ? 'PIX' : o.payment.method === 3 ? 'Dinheiro' : 'Outro') : 
                     'Não informado';
                 const paymentStatus = o.payment ? 
                     (o.payment.status === 0 ? 'Pendente' : o.payment.status === 1 ? 'Pago' : 'Cancelado') : 
@@ -1488,7 +1506,7 @@ const app = {
                     ${o.observations ? `
                     <div style="margin-bottom: 8px; padding: 6px; background: #f3e5f5; border-radius: 4px;">
                         <div style="font-size: 0.75rem; font-weight: bold; margin-bottom: 2px;">Observações do Cliente:</div>
-                        <div style="font-size: 0.75rem; word-wrap: break-word; line-height: 1.4;">${o.observations}</div>
+                        <div style="font-size: 0.75rem; word-wrap: break-word; line-height: 1.4;">${this.escapeHtml(o.observations)}</div>
                     </div>` : ''}
                     ${o.rejectionReason ? `
                     <div style="margin-bottom: 8px; padding: 6px; background: #ffebee; border-radius: 4px; border-left: 3px solid #e74c3c;">
@@ -1535,7 +1553,7 @@ const app = {
                         ${products.map(p => `
                             <tr style="border-bottom: 1px solid #ddd;">
                                 <td style="padding: 10px;">${p.id}</td>
-                                <td style="padding: 10px;">${p.name}</td>
+                                <td style="padding: 10px;">${this.escapeHtml(p.name)}</td>
                                 <td style="padding: 10px;">R$ ${p.price.toFixed(2)}</td>
                                 <td style="padding: 10px;">${p.stockQuantity}</td>
                                 <td style="padding: 10px;">${p.category ? p.category.name : 'N/A'}</td>
@@ -2309,6 +2327,23 @@ const app = {
             }
         });
     }
+};
+
+const originalFetch = window.fetch.bind(window);
+window.fetch = (input, init = {}) => {
+    const requestUrl = typeof input === 'string' ? input : input?.url;
+    const isApiRequest = requestUrl && requestUrl.startsWith('/api/');
+    if (!isApiRequest) {
+        return originalFetch(input, init);
+    }
+
+    const token = app.authToken || sessionStorage.getItem('authToken');
+    const headers = new Headers(init.headers || {});
+    if (token) {
+        headers.set('Authorization', `Bearer ${token}`);
+    }
+
+    return originalFetch(input, { ...init, headers });
 };
 
 
